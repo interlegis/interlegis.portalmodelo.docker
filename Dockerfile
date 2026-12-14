@@ -1,49 +1,73 @@
-FROM interlegis/plone:4.3.6
+# syntax=docker/dockerfile:1
+FROM plone:4.3.19
 
-MAINTAINER "Fabio Rauber" <fabiorauber@gmail.com>
+LABEL maintainer="Fabio Rauber <fabiorauber@gmail.com>"
 
 USER root
+WORKDIR /plone/instance
 
-COPY site.cfg /plone/instance/
-COPY portalmodelo-versions.cfg /plone/instance/
-COPY warmup.ini /plone/instance/
-
-ADD cfg_portal.py /plone/instance/
-ADD configure.cfg /plone/instance/
-ADD upgrades.cfg /plone/instance/
-COPY configure.sh /
-
-RUN apt-get update && \
-    buildDeps="python-setuptools python-dev build-essential libssl-dev libjpeg62-turbo-dev libldap2-dev libsasl2-dev libbz2-dev libreadline6-dev libxml2-dev libxslt1-dev default-libmysqlclient-dev wget sudo" && \ 
-    apt-get install -y --no-install-recommends $buildDeps && \
+# ---------------------------------------------------------------------------
+# 1) Pacotes de sistema de runtime (raramente muda)
+# ---------------------------------------------------------------------------
+# Debian stretch saiu dos espelhos oficiais: usar archive.debian.org.
+# docker-clean e removido para que o cache de .deb (cache mount) funcione.
+COPY vendor/*.deb /tmp/debs/
+RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
+    --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \
+    printf '%s\n' \
+      'deb http://archive.debian.org/debian stretch main' \
+      'deb http://archive.debian.org/debian-security stretch/updates main' \
+      > /etc/apt/sources.list && \
+    echo 'Acquire::Check-Valid-Until "false";' > /etc/apt/apt.conf.d/99no-check-valid-until && \
+    rm -f /etc/apt/apt.conf.d/docker-clean && \
+    apt-get update && \
     apt-get install -y --no-install-recommends \
-      readline-common \
-      python-pil \
-      python-docutils \
-      python-psycopg2 \
-      python-magic \
-      libsnappy-dev \
-      python-snappy \
-      xpdf \
-      xsltproc \
-      pdftohtml \
-      poppler-utils \
-      wv \
-      unzip \
-      lynx \
-      links \
-      elinks && \
-    wget http://archive.debian.org/debian/pool/main/x/xlhtml/xlhtml_0.5.1-6_amd64.deb -P /tmp && \
-    wget http://archive.debian.org/debian/pool/main/x/xlhtml/ppthtml_0.5.1-6_amd64.deb -P /tmp && \
-    dpkg -i /tmp/xlhtml_0.5.1-6_amd64.deb && \   
-    dpkg -i /tmp/ppthtml_0.5.1-6_amd64.deb && \   
-    sudo -u plone bin/buildout -c site.cfg && \
-    SUDO_FORCE_REMOVE=yes apt-get purge -y --auto-remove $buildDeps && \
-    rm -rf /plone/buildout-cache/downloads/* && \
-    find /plone \( -type f -a -name '*.pyc' -o -name '*.pyo' \) -exec rm -rf '{}' + && \
-    rm -rf /var/lib/apt/lists/* && rm -f /tmp/* && \
-    chown -R plone:plone /plone /data 
+      libxml2 libxslt1.1 libjpeg62-turbo zlib1g libbz2-1.0 libssl1.1 \
+      libldap-2.4-2 libsasl2-2 libmariadbclient18 libreadline7 \
+      libsnappy1v5 libmagic1 \
+      readline-common xpdf xsltproc poppler-utils wv unzip lynx links elinks && \
+    dpkg -i /tmp/debs/*.deb && \
+    rm -rf /tmp/debs
 
-USER plone
+COPY sitecustomize.py /usr/local/lib/python2.7/site-packages/
+# Pre-compila como root: o precompiler do buildout (rodando como plone)
+# tentaria gravar o .pyc em um diretorio do root
+RUN python -m py_compile /usr/local/lib/python2.7/site-packages/sitecustomize.py
 
-COPY sitecustomize.py /plone/Python-2.7/lib/python2.7/
+# ---------------------------------------------------------------------------
+# 2) Buildout: so e refeito quando mudam os arquivos de buildout/versoes
+# ---------------------------------------------------------------------------
+# Eggs que nao estao mais disponiveis nos repositorios publicos
+COPY --chown=plone:plone vendor/*.egg /plone/instance/vendor/
+COPY --chown=plone:plone site.cfg legacy-versions.cfg portalmodelo-versions.cfg /plone/instance/
+
+# As dependencias de compilacao sao instaladas e removidas na mesma camada.
+# Os eggs compilados ficam num cache do BuildKit (/eggs-cache) e sao
+# restaurados a cada build, evitando recompilar lxml & cia quando so a
+# configuracao muda. Para um build totalmente limpo: docker builder prune.
+RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
+    --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \
+    --mount=type=cache,target=/plone/buildout-cache/downloads,uid=500,gid=500 \
+    --mount=type=cache,target=/eggs-cache,uid=500,gid=500 \
+    buildDeps="build-essential libssl-dev libjpeg62-turbo-dev libldap2-dev libsasl2-dev libbz2-dev libreadline-dev libxml2-dev libxslt1-dev default-libmysqlclient-dev libsnappy-dev libmagic-dev zlib1g-dev" && \
+    apt-get update && \
+    apt-get install -y --no-install-recommends $buildDeps && \
+    gosu plone cp -an /eggs-cache/. /plone/buildout-cache/eggs/ && \
+    gosu plone buildout -c site.cfg && \
+    gosu plone cp -an /plone/buildout-cache/eggs/. /eggs-cache/ && \
+    apt-get purge -y --auto-remove $buildDeps && \
+    rm -rf /tmp/*
+
+# ---------------------------------------------------------------------------
+# 3) Scripts e configuracoes usados apenas em tempo de execucao
+# ---------------------------------------------------------------------------
+COPY --chown=plone:plone cfg_portal.py configure.cfg upgrades.cfg warmup.ini /plone/instance/
+COPY --chmod=755 docker-entrypoint.sh configure.sh /
+
+# O healthcheck da imagem oficial testa so a porta 8080 (Zope ou bin/zeo);
+# o zeoserver do Portal Modelo escuta na 8100
+HEALTHCHECK --interval=1m --timeout=5s --start-period=1m \
+  CMD nc -z -w5 127.0.0.1 8080 || nc -z -w5 127.0.0.1 8100 || exit 1
+
+# UID/GID numericos (plone = 500): permite runAsNonRoot no Kubernetes
+USER 500:500

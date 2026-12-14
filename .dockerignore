@@ -1,0 +1,8 @@
+.git
+data
+*.fs
+*.fs.*
+.DS_Store
+*.swp
+README.md
+LICENSE
