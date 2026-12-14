@@ -73,3 +73,10 @@ if [ ! -e "/data/.upgrade-3.0-20" ]; then
 fi
 
 
+if [ ! -e "/data/.upgrade-3.0-22" ]; then
+  echo "Upgrading Portal to version 3.0-22 (Plone 4.3.19)..."
+  buildout -c upgrades.cfg && cd /plone/instance && \
+  ./bin/upgrade-portals --username admin --disable-link-integrity && \
+  echo "Successfully upgraded Portal to version 3.0-22." | tee /data/.upgrade-3.0-22
+fi
+
