@@ -108,6 +108,9 @@ Observações:
 * `vendor/` contém dependências que não estão mais disponíveis nos
   repositórios públicos (eggs `hachoir-*`, removidos do PyPI, e os pacotes
   Debian `xlhtml`/`ppthtml`).
+* Inclui os hotfixes de segurança publicados após o Plone 4.3.19
+  (`Products.PloneHotfix20200121`, `Products.PloneHotfix20210518` e
+  `Products.isurlinportal` 1.2.1), os últimos disponíveis para a série 4.3.
 * Os eggs compilados ficam em um cache do BuildKit e são reaproveitados entre
   builds. Para um build totalmente limpo, rode `docker builder prune` antes.
 
