@@ -1,0 +1,37 @@
+kind: pipeline
+type: kubernetes
+name: default
+steps:
+# As tags deste repositorio (ex.: 3.0-22) nao sao semver, por isso nao se usa
+# auto_tag como no SAPL: push no master gera "latest"; uma tag git gera a
+# imagem com o mesmo nome da tag.
+- name: docker
+  image: plugins/docker
+  pull: if-not-exists
+  environment:
+    # O Dockerfile usa recursos do BuildKit (RUN --mount)
+    DOCKER_BUILDKIT: "1"
+  settings: &docker_settings
+    repo: porto.interlegis.leg.br/spdt/portalmodelo
+    registry: porto.interlegis.leg.br
+    mirror: https://registrycache.interlegis.leg.br
+    dockerfile: Dockerfile
+    tags: latest
+    username:
+      from_secret: porto_user
+    password:
+      from_secret: porto_pw
+  when:
+    event: push
+    branch: master
+
+- name: docker-tag
+  image: plugins/docker
+  pull: if-not-exists
+  environment:
+    DOCKER_BUILDKIT: "1"
+  settings:
+    <<: *docker_settings
+    tags: ${DRONE_TAG}
+  when:
+    event: tag

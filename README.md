@@ -1,4 +1,7 @@
 # interlegis.portalmodelo.docker
+
+[![Build Status](https://drone.interlegis.leg.br/api/badges/SPDT/interlegis.portalmodelo.docker/status.svg)](https://drone.interlegis.leg.br/SPDT/interlegis.portalmodelo.docker)
+
 Containers docker para o Portal Modelo
 
 ## Requirements
