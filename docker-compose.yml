@@ -1,8 +1,9 @@
 version: "2"
 services:
   plone:
-    #build: .
-    image: interlegis/portalmodelo:3.0-20
+    build: .
+    platform: linux/amd64
+    image: interlegis/portalmodelo:3.1-4.3.19
     restart: always
     environment:
       ZEO_ADDRESS: zeoserver:8100
@@ -16,8 +17,9 @@ services:
      - data:/data
 
   zeoserver:
-    #build: .
-    image: interlegis/portalmodelo:3.0-20
+    build: .
+    platform: linux/amd64
+    image: interlegis/portalmodelo:3.1-4.3.19
     restart: always
     command: zeoserver
     environment:
@@ -26,8 +28,9 @@ services:
       - data:/data
 
   plonecfg:
-    #build: .
-    image: interlegis/portalmodelo:3.0-20
+    build: .
+    platform: linux/amd64
+    image: interlegis/portalmodelo:3.1-4.3.19
     environment:
       ZEO_ADDRESS: zeoserver:8100
       EMAIL: "contato@tecnico.leg.br"
@@ -36,6 +39,8 @@ services:
       DESCR: "Teste - DF"
       HOSTNAME: "teste.df.leg.br"
     entrypoint: "/configure.sh"
+    depends_on:
+     - zeoserver
     volumes:
       - data:/data
 

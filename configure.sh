@@ -1,6 +1,10 @@
 #!/bin/bash
 set -e
 
+cd /plone/instance
+
+mkdir -p /data/filestorage /data/blobstorage /data/log
+
 EMAIL=${EMAIL:-"root@localhost"}
 PASSWORD=${PASSWORD:-"altereme"}
 TITLE=${TITLE:-"Portal Modelo"}
@@ -35,19 +39,19 @@ else
 fi
 
 if [ ! -e "/data/.custom-installed.cfg" ]; then
-  bin/buildout -c configure.cfg && echo "Initial configuration completed."
+  buildout -c configure.cfg && echo "Initial configuration completed."
 fi
 
 if [ ! -e "/data/.upgrade-3.0-12" ]; then
   echo "Upgrading Portal to version 3.0-12..."
-  bin/buildout -c upgrades.cfg && cd /plone/instance && \
+  buildout -c upgrades.cfg && cd /plone/instance && \
   ./bin/upgrade-portals --username admin --upgrade-profile interlegis.portalmodelo.policy:default && \
   echo "Successfully upgraded Portal to version 3.0-12." | tee /data/.upgrade-3.0-12
 fi
 
 if [ ! -e "/data/.upgrade-3.0-17" ]; then
   echo "Upgrading Portal to version 3.0-17..."
-  bin/buildout -c upgrades.cfg && cd /plone/instance && \
+  buildout -c upgrades.cfg && cd /plone/instance && \
   ./bin/upgrade-portals --username admin --upgrade-profile interlegis.portalmodelo.policy:default && \
   ./bin/upgrade-portals --username admin --upgrade-profile interlegis.portalmodelo.theme:default && \
   echo "Successfully upgraded Portal to version 3.0-17." | tee /data/.upgrade-3.0-17
@@ -55,7 +59,7 @@ fi
 
 if [ ! -e "/data/.upgrade-3.0-18" ]; then
   echo "Upgrading Portal to version 3.0-18..."
-  bin/buildout -c upgrades.cfg && cd /plone/instance && \
+  buildout -c upgrades.cfg && cd /plone/instance && \
   ./bin/upgrade-portals --username admin --upgrade-profile interlegis.portalmodelo.policy:default && \
   ./bin/upgrade-portals --username admin --upgrade-profile interlegis.portalmodelo.ombudsman:default && \
   echo "Successfully upgraded Portal to version 3.0-18." | tee /data/.upgrade-3.0-18
@@ -63,7 +67,7 @@ fi
 
 if [ ! -e "/data/.upgrade-3.0-20" ]; then
   echo "Upgrading Portal to version 3.0-20..."
-  bin/buildout -c upgrades.cfg && cd /plone/instance && \
+  buildout -c upgrades.cfg && cd /plone/instance && \
   ./bin/upgrade-portals --username admin --upgrade-profile interlegis.portalmodelo.theme:default && \
   echo "Successfully upgraded Portal to version 3.0-20." | tee /data/.upgrade-3.0-20
 fi
