@@ -6,3 +6,4 @@ data
 *.swp
 README.md
 LICENSE
+vendor/.dist-new

@@ -103,19 +103,46 @@ A imagem é baseada na imagem oficial `plone:4.3.19` e requer o BuildKit
 docker build --platform linux/amd64 -t interlegis/portalmodelo:3.0-22 .
 ```
 
+O buildout roda **sem acesso à rede**: todos os pacotes Python que não vêm na
+imagem base são instalados a partir de `vendor/dist/`, que faz parte do
+repositório. Assim o build não depende da disponibilidade do PyPI nem de
+pacotes que podem sair dele (como já aconteceu com os `hachoir-*`).
+
 Observações:
 
 * `legacy-versions.cfg` fixa as versões de todos os pacotes usados na imagem
   3.0-21 (Plone 4.3.6); os pins do Plone 4.3.19 e do
   `portalmodelo-versions.cfg` têm precedência sobre ele.
-* `vendor/` contém dependências que não estão mais disponíveis nos
-  repositórios públicos (eggs `hachoir-*`, removidos do PyPI, e os pacotes
-  Debian `xlhtml`/`ppthtml`).
+* `vendor/` contém os pacotes Debian `xlhtml`/`ppthtml`, que só existem no
+  arquivo do Debian, e `vendor/dist/` os pacotes Python (incluindo os eggs
+  `hachoir-*`, removidos do PyPI).
 * Inclui os hotfixes de segurança publicados após o Plone 4.3.19
   (`Products.PloneHotfix20200121`, `Products.PloneHotfix20210518` e
   `Products.isurlinportal` 1.2.1), os últimos disponíveis para a série 4.3.
 * Os eggs compilados ficam em um cache do BuildKit e são reaproveitados entre
   builds. Para um build totalmente limpo, rode `docker builder prune` antes.
+
+### Atualizando os pacotes (`vendor/dist/`)
+
+**Sempre que mudar alguma versão ou incluir/remover um pacote** em `site.cfg`,
+`legacy-versions.cfg` ou `portalmodelo-versions.cfg`, é preciso atualizar
+`vendor/dist/` e fazer commit do resultado:
+
+```
+scripts/update-vendor.sh
+git add -A vendor/dist
+git commit -m "Atualiza pacotes em vendor/dist"
+```
+
+O script (requer Docker e acesso à internet) roda o buildout com acesso à
+rede num container limpo da imagem base e copia para `vendor/dist/`
+exatamente os arquivos usados, removendo os que deixaram de ser necessários.
+Pacotes que só existem em `vendor/dist/` (como os `hachoir-*`) são mantidos.
+Ao final, ele lista as alterações para revisão.
+
+Se o script não for executado, o build falha com
+`Couldn't find a distribution for '<pacote>'` e uma mensagem indicando o
+script.
 
 ## Executando
 

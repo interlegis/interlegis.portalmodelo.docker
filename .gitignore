@@ -1,4 +1,4 @@
 *.swp
 .DS_Store
 *.fs
-*.fs.*
+*.fs.*vendor/.dist-new
