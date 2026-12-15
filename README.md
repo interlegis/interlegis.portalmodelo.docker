@@ -51,7 +51,7 @@ Salve o seguinte trecho como  docker-compose.yml no diretório de sua preferênc
 version: '3'
 services:
   plone:
-    image: interlegis/portalmodelo:3.0-22
+    image: interlegis/portalmodelo:3.0-23
     restart: always
     environment:
       ZEO_ADDRESS: zeoserver:8100
@@ -65,7 +65,7 @@ services:
      - data:/data
 
   zeoserver:
-    image: interlegis/portalmodelo:3.0-22
+    image: interlegis/portalmodelo:3.0-23
     restart: always
     command: zeoserver
     environment:
@@ -74,7 +74,7 @@ services:
       - data:/data
 
   plonecfg:
-    image: interlegis/portalmodelo:3.0-22
+    image: interlegis/portalmodelo:3.0-23
     environment:
       ZEO_ADDRESS: zeoserver:8100
       EMAIL: "contato@tecnico.leg.br"
@@ -100,7 +100,7 @@ A imagem é baseada na imagem oficial `plone:4.3.19` e requer o BuildKit
 (padrão nas versões atuais do Docker):
 
 ```
-docker build --platform linux/amd64 -t interlegis/portalmodelo:3.0-22 .
+docker build --platform linux/amd64 -t interlegis/portalmodelo:3.0-23 .
 ```
 
 O buildout roda **sem acesso à rede**: todos os pacotes Python que não vêm na
