@@ -117,8 +117,8 @@ Observações:
   arquivo do Debian, e `vendor/dist/` os pacotes Python (incluindo os eggs
   `hachoir-*`, removidos do PyPI).
 * Inclui os hotfixes de segurança publicados após o Plone 4.3.19
-  (`Products.PloneHotfix20200121`, `Products.PloneHotfix20210518` e
-  `Products.isurlinportal` 1.2.1), os últimos disponíveis para a série 4.3.
+  (`Products.PloneHotfix20200121`, `Products.PloneHotfix20210518`,
+  `Products.PloneHotfix20261215` e `Products.isurlinportal` 1.2.1).
 * Os eggs compilados ficam em um cache do BuildKit e são reaproveitados entre
   builds. Para um build totalmente limpo, rode `docker builder prune` antes.
 
@@ -138,6 +138,13 @@ O script (requer Docker e acesso à internet) roda o buildout com acesso à
 rede num container limpo da imagem base e copia para `vendor/dist/`
 exatamente os arquivos usados, removendo os que deixaram de ser necessários.
 Pacotes que só existem em `vendor/dist/` (como os `hachoir-*`) são mantidos.
+
+Pacotes publicados recentemente no PyPI têm nomes de arquivo normalizados
+(ex.: `products_plonehotfix20261215-1.0.tar.gz`), que o setuptools antigo da
+imagem base não reconhece (`Couldn't find a distribution`). Nesse caso, baixe
+o sdist (`.tar.gz`), confira o hash com o do PyPI e salve-o em `vendor/dist/`
+com o nome do projeto, por exemplo `Products.PloneHotfix20261215-1.0.tar.gz`,
+antes de rodar o script.
 Ao final, ele lista as alterações para revisão.
 
 Se o script não for executado, o build falha com
