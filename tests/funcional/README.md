@@ -1,12 +1,32 @@
 # Testes funcionais
 
 Testes com navegador (Playwright + pytest) do que os usuários fazem no
-portal: entrar, criar e publicar conteúdo, enviar imagens e arquivos,
-editar, buscar, salvar o painel de controle e ver a capa e as seções como
-visitante. Use antes e depois de trocar a imagem (veja
+portal. Use antes e depois de trocar a imagem (veja
 [UPGRADE.md](../../UPGRADE.md)), sempre numa **cópia** do portal, nunca
-em produção: os testes criam conteúdo (uma pasta `teste-funcional-...`,
-apagada no fim) e salvam o painel de controle.
+em produção: os testes criam conteúdo, enviam formulários e e-mails e
+salvam o painel de controle.
+
+| Arquivo | O que testa |
+|---|---|
+| `test_editor.py` | login; criar e publicar pasta, notícia com imagem, página (edição e histórico), evento, arquivo e imagem (miniaturas); listagem; busca; painel de controle |
+| `test_funcionalidades.py` | formulário do PloneFormGen; fale conosco; ouvidoria (abrir solicitação e consultar pelo protocolo); enquete (votar como visitante); boletim (assinante e envio de edição); galerias de fotos; edição da capa (collective.cover) |
+| `test_visitante.py` | capa e seções do menu, como visitante |
+
+O conteúdo é criado em pastas `Teste ...` apagadas no fim; a solicitação de
+teste da ouvidoria também é apagada.
+
+### E-mails e captcha
+
+A cópia criada por `scripts/copia-de-teste.sh` envia **todos** os e-mails
+do portal para um [Mailpit](https://mailpit.axllent.org/) local
+(http://localhost:18125), nunca para pessoas reais: os formulários de teste
+mandariam e-mail, por exemplo, para os responsáveis pela ouvidoria. Os
+testes conferem lá se os e-mails chegaram; sem o Mailpit, os testes que
+enviam e-mail são pulados.
+
+O script também troca, só na cópia, as chaves do reCAPTCHA pelas chaves de
+teste do Google, com as quais a verificação sempre passa: assim os testes
+conseguem enviar o formulário da ouvidoria.
 
 ## Instalar
 
@@ -28,6 +48,8 @@ scripts/copia-de-teste.sh subir 3.0-21     # versão atual, para comparar
 
 O script cria o usuário `teste-funcional` (senha `teste-funcional`, papel
 Manager) e mostra a URL do site, ex.: `http://localhost:18100/pasta/portal`.
+O teste da ouvidoria usa o endereço padrão (`/ouvidoria`); se o portal não
+tiver ouvidoria ali, ele é pulado.
 
 ## Rodar
 
@@ -35,8 +57,10 @@ Manager) e mostra a URL do site, ex.: `http://localhost:18100/pasta/portal`.
 .venv/bin/pytest tests/funcional --portal http://localhost:18100/pasta/portal
 ```
 
-Opções: `--usuario`/`--senha` (ou `PM_USUARIO`/`PM_SENHA`), `--resultados
-<pasta>` e `--mostrar` (abre o navegador na tela). Leva cerca de 1 minuto.
+Opções: `--usuario`/`--senha` (ou `PM_USUARIO`/`PM_SENHA`), `--emails
+<url do Mailpit>`, `--resultados <pasta>` e `--mostrar` (abre o navegador
+na tela). Leva cerca de 2 minutos; para rodar só uma parte, use `-k`, ex.:
+`-k ouvidoria`.
 
 Os resultados ficam em `tests/funcional/resultados/<data-hora>/`:
 

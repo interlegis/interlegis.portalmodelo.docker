@@ -47,7 +47,9 @@ voltar à imagem anterior é simples. Teste o que o portal usa, por exemplo:
 
 Parte disso é automatizada em [tests/funcional](tests/funcional/README.md):
 testes com navegador que criam e publicam conteúdo, enviam imagens e
-arquivos, buscam e conferem a capa e as seções. Rode-os numa cópia do
+arquivos, buscam, enviam formulários (PloneFormGen, fale conosco,
+ouvidoria), votam em enquete, enviam boletim, montam galerias e conferem a
+capa e as seções. Rode-os numa cópia do
 portal (`scripts/copia-de-teste.sh`) antes e depois da troca de imagem e
 compare os resultados. Eles não substituem olhar as páginas específicas da
 Casa.

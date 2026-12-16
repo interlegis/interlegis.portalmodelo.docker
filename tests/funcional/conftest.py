@@ -4,8 +4,11 @@
 Veja README.md nesta pasta.
 """
 import datetime
+import json
 import os
 import re
+import time
+from urllib.request import urlopen
 from urllib.parse import urlsplit
 
 import pytest
@@ -25,6 +28,9 @@ def pytest_addoption(parser):
     grupo.addoption("--resultados", default=None,
                     help="pasta para screenshots e erros de JavaScript "
                          "(padrao: tests/funcional/resultados/<data-hora>)")
+    grupo.addoption("--emails", default=os.environ.get("PM_EMAILS", "http://localhost:18125"),
+                    help="Mailpit que recebe os e-mails da copia "
+                         "(padrao: http://localhost:18125)")
     grupo.addoption("--mostrar", action="store_true",
                     help="abre o navegador na tela, em vez de rodar sem janela")
 
@@ -135,3 +141,43 @@ def tela(resultados):
 def estado():
     """Dados compartilhados entre os testes de um arquivo (URLs criadas)."""
     return {"sufixo": AGORA}
+
+
+class Emails(object):
+    """E-mails recebidos pelo Mailpit da copia de teste."""
+
+    def __init__(self, url):
+        self.url = url.rstrip("/")
+
+    def _mensagens(self):
+        with urlopen(self.url + "/api/v1/messages?limit=200", timeout=10) as r:
+            return json.load(r)["messages"]
+
+    def ativo(self):
+        try:
+            self._mensagens()
+            return True
+        except Exception:
+            return False
+
+    def esperar(self, assunto, para=None, segundos=20):
+        """Primeiro e-mail com `assunto` no titulo (e enviado para `para`)."""
+        fim = time.time() + segundos
+        while time.time() < fim:
+            for m in self._mensagens():
+                destinos = [d["Address"] for d in m["To"] or []]
+                if assunto in m["Subject"] and (para is None or para in destinos):
+                    return m
+            time.sleep(1)
+        return None
+
+
+@pytest.fixture(scope="session")
+def emails(pytestconfig):
+    """Mailpit da copia. Sem ele, os testes que enviam e-mail sao pulados:
+    eles so rodam quando os e-mails do portal nao chegam a pessoas reais."""
+    emails = Emails(pytestconfig.getoption("emails"))
+    if not emails.ativo():
+        pytest.skip("Mailpit inacessivel em %s: rode os testes numa copia "
+                    "criada com scripts/copia-de-teste.sh" % emails.url)
+    return emails

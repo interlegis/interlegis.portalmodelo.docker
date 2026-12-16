@@ -4,88 +4,9 @@
 Todo o conteudo e criado dentro de uma pasta de teste, apagada no ultimo
 teste. Os testes rodam em ordem e dependem da pasta criada no primeiro.
 """
-import struct
-import zlib
-
 import pytest
 
-
-# --- utilitarios ------------------------------------------------------------
-
-def png(largura=400, altura=300):
-    """PNG em degrade, para upload (sem depender de bibliotecas de imagem)."""
-    linhas = b"".join(
-        b"\x00" + b"".join(bytes((x * 255 // largura, y * 255 // altura, 128))
-                           for x in range(largura))
-        for y in range(altura))
-
-    def bloco(tipo, dados):
-        return (struct.pack(">I", len(dados)) + tipo + dados +
-                struct.pack(">I", zlib.crc32(tipo + dados) & 0xffffffff))
-    return (b"\x89PNG\r\n\x1a\n" +
-            bloco(b"IHDR", struct.pack(">IIBBBBB", largura, altura, 8, 2, 0, 0, 0)) +
-            bloco(b"IDAT", zlib.compress(linhas)) + bloco(b"IEND", b""))
-
-
-PDF = (b"%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n"
-       b"2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n"
-       b"3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>endobj\n"
-       b"trailer<</Root 1 0 R>>\n%%EOF\n")
-
-
-def abrir(pagina, url):
-    resposta = pagina.goto(url)
-    pagina.wait_for_load_state("networkidle")
-    assert resposta.status < 400, "%s respondeu %s" % (url, resposta.status)
-    return resposta
-
-
-def texto_rico(pagina, html):
-    """Preenche o campo de texto, pelo TinyMCE se ele estiver ativo."""
-    pagina.wait_for_load_state("networkidle")
-    usou_tinymce = pagina.evaluate(
-        """(html) => {
-            if (window.tinyMCE && tinyMCE.get('text')) {
-                tinyMCE.get('text').setContent(html); return true; }
-            return false; }""", html)
-    if not usou_tinymce:
-        pagina.fill("#text", html)
-
-
-def salvar(pagina):
-    pagina.click("input[name='form.button.save']")
-    pagina.wait_for_load_state("networkidle")
-    erros = pagina.locator(".portalMessage.error, dl.portalMessage.error")
-    assert erros.count() == 0, "erro ao salvar: %s" % erros.first.inner_text()
-    assert "portal_factory" not in pagina.url, "o formulario nao foi salvo"
-    # Endereco do objeto pela aba "Visualizar": depois de salvar, o Plone
-    # pode mostrar outra pagina (ex.: folder_contents, no caso de pastas)
-    visualizar = pagina.locator("#contentview-view a")
-    href = visualizar.get_attribute("href") if visualizar.count() else pagina.url
-    return href.split("?")[0].rstrip("/").rsplit("/view", 1)[0]
-
-
-def criar(pagina, pasta, tipo, titulo, descricao="", texto=None, arquivos=None):
-    abrir(pagina, "%s/createObject?type_name=%s" % (pasta, tipo.replace(" ", "+")))
-    pagina.fill("#title", titulo)
-    if descricao:
-        pagina.fill("#description", descricao)
-    if texto:
-        texto_rico(pagina, texto)
-    for campo, caminho in (arquivos or {}).items():
-        pagina.set_input_files("input[name='%s']" % campo, str(caminho))
-    return salvar(pagina)
-
-
-def publicar(pagina, url):
-    abrir(pagina, url + "/view")  # /view: a URL de um Arquivo faz o download
-    transicao = pagina.locator("#workflow-transition-publish")
-    if transicao.count() == 0:
-        return False  # tipo sem transicao "publicar" (ex.: fluxo de um estado)
-    abrir(pagina, transicao.get_attribute("href"))
-    assert pagina.locator("#plone-contentmenu-workflow .state-published").count() > 0, \
-        "o item nao ficou publicado"
-    return True
+from utilitarios import PDF, abrir, apagar, criar, png, publicar, salvar, texto_rico
 
 
 @pytest.fixture(scope="module")
@@ -199,9 +120,5 @@ def test_salvar_painel_de_controle(editor, portal):
 
 
 def test_apagar_pasta(editor, pasta, estado):
-    abrir(editor, pasta + "/delete_confirmation")
-    editor.click("input[name='form.button.Delete'], input[type=submit].destructive")
-    editor.wait_for_load_state("networkidle")
-    resposta = editor.request.get(pasta)
-    assert resposta.status == 404, "a pasta de teste não foi apagada"
+    assert apagar(editor, pasta), "a pasta de teste não foi apagada"
     del estado["pasta"]
