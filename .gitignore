@@ -1,4 +1,8 @@
 *.swp
 .DS_Store
 *.fs
-*.fs.*vendor/.dist-new
+*.fs.*
+vendor/.dist-new
+__pycache__/
+.venv/
+tests/funcional/resultados/

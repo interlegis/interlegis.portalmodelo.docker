@@ -45,6 +45,13 @@ voltar à imagem anterior é simples. Teste o que o portal usa, por exemplo:
 * login, edição e criação de conteúdo, histórico de versões;
 * painéis de controle usados pela Casa.
 
+Parte disso é automatizada em [tests/funcional](tests/funcional/README.md):
+testes com navegador que criam e publicam conteúdo, enviam imagens e
+arquivos, buscam e conferem a capa e as seções. Rode-os numa cópia do
+portal (`scripts/copia-de-teste.sh`) antes e depois da troca de imagem e
+compare os resultados. Eles não substituem olhar as páginas específicas da
+Casa.
+
 Nos testes feitos, um portal sem migração se comportou como na versão
 anterior. As exceções foram painéis de configuração de add-ons com upgrade
 pendente: o do `sc.social.like`, por exemplo, deu erro num portal vindo da
