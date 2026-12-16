@@ -1,19 +1,84 @@
 # Upgrade de portais para a 3.0-22 ou posterior
 
-A 3.0-22 atualiza o Plone de 4.3.6 para 4.3.19. Na primeira execução do
-`configure.sh` (serviço `plonecfg` do `docker-compose.yml`), o banco é
-migrado e todos os upgrade steps pendentes dos add-ons são aplicados. O
-`configure.sh` também roda os upgrades das versões anteriores (3.0-12,
-3.0-17, 3.0-18 e 3.0-20) que ainda não foram aplicados.
+A 3.0-22 atualiza o Plone de 4.3.6 para 4.3.19, e a 3.0-23 acrescenta um
+hotfix de segurança. O upgrade tem duas partes, que devem ser feitas
+**separadas, nesta ordem**:
 
-Para voltar atrás depois do upgrade, veja o [ROLLBACK.md](ROLLBACK.md).
+1. **[Trocar a imagem](#etapa-1-trocar-a-imagem-e-testar-sem-migrar-os-dados)**
+   e testar as funcionalidades do portal, **sem migrar os dados**. Nessa
+   etapa o banco continua no formato do Plone 4.3.6, e o rollback para a
+   versão anterior é simples.
+2. **[Migrar os dados](#etapa-2-migrar-os-dados)** (rodar o
+   `configure.sh`), só depois de a etapa 1 ser aprovada. A migração não
+   pode ser desfeita no lugar: depois dela, voltar à versão anterior exige
+   restaurar o backup ou fica limitado (veja o [ROLLBACK.md](ROLLBACK.md)).
 
-## Antes do upgrade
+## Etapa 1: trocar a imagem e testar, sem migrar os dados
+
+O código da imagem nova vale assim que o Plone reinicia com ela, com ou
+sem migração dos dados. Isso inclui o Plone 4.3.19 e os hotfixes de
+segurança. Basta trocar a imagem.
+
+* **docker-compose:** troque a tag da imagem dos serviços `plone` e
+  `zeoserver` e rode `docker-compose up -d plone zeoserver`. **Não rode o
+  serviço `plonecfg`**: é ele que migra os dados.
+* **Kubernetes:** troque a imagem dos deployments do Plone e do zeoserver.
+  Os pods não rodam o `configure.sh`, então os dados não são migrados.
+
+Confira no log da instância (`/data/log/instance.log`, ou no volume do pod
+do Plone) que o hotfix foi aplicado:
+
+```
+INFO Products.PloneHotfix20261215 Hotfix installed.
+```
+
+### Teste as funcionalidades antes de prosseguir
+
+Esta é a hora de achar problemas: enquanto os dados não forem migrados,
+voltar à imagem anterior é simples. Teste o que o portal usa, por exemplo:
+
+* capa, com as tiles do `collective.cover` (carrossel, listas);
+* listagens de notícias e eventos, agenda, galerias e páginas com imagens;
+* busca;
+* formulários (PloneFormGen), ouvidoria, enquetes, newsletter;
+* páginas de parlamentares, legislaturas e transparência;
+* login, edição e criação de conteúdo, histórico de versões;
+* painéis de controle usados pela Casa.
+
+Nos testes feitos, um portal sem migração se comportou como na versão
+anterior. As exceções foram painéis de configuração de add-ons com upgrade
+pendente: o do `sc.social.like`, por exemplo, deu erro num portal vindo da
+3.0-5.
+
+Enquanto os dados não forem migrados:
+
+* o painel de controle avisa que "a configuração do site precisa ser
+  atualizada". **Não clique para atualizar** pelo painel: isso migraria os
+  dados sem o preparo da etapa 2;
+* não instale nem reinstale produtos pelo painel. Num portal vindo de
+  imagem antiga isso pode falhar
+  ([veja a etapa 2](#3-portais-criados-com-imagens-antigas-remova-camadas-de-pacotes-ausentes))
+  e, se funcionar, grava dados do código novo no banco.
+
+### Se algo não funcionar: voltar à imagem anterior
+
+Volte a imagem para a versão anterior e siga o
+[procedimento sem backup do ROLLBACK.md](ROLLBACK.md#opção-2-voltar-sem-backup).
+Ele inclui o script `scripts/rollback-fix-scales.py`, para as miniaturas
+de imagem geradas pela imagem nova, e o reinício do Plone. Isso foi
+testado de volta até a 3.0-5, com um portal que rodou na 3.0-23 sem
+migração: o portal voltou a se comportar como antes.
+
+## Etapa 2: migrar os dados
+
+Só depois de a etapa 1 ser aprovada.
 
 ### 1. Faça backup do `/data`
 
 Com os containers parados, inclua os arquivos ocultos. Veja os comandos no
-[ROLLBACK.md](ROLLBACK.md#opção-1-restaurar-o-backup-recomendada).
+[ROLLBACK.md](ROLLBACK.md#opção-1-restaurar-o-backup-recomendada). Depois
+da migração, o backup é o único jeito garantido de voltar ao estado
+anterior.
 
 ### 2. Confira os marcadores em `/data`
 
@@ -29,11 +94,11 @@ Portais que nunca rodaram o `configure.sh` não têm nenhum desses
 arquivos. É o caso, por exemplo, de portais em Kubernetes, cujos pods não
 rodam o `configure.sh`. Nesse caso:
 
-* **Crie o `/data/.custom-installed.cfg` antes do upgrade**, com qualquer
-  conteúdo. Sem ele, a configuração inicial roda sobre um portal que já
-  existe. Pelo que está em `configure.cfg` e `cfg_portal.py`, ela cria um
-  site `portal` na raiz do Zope, se não houver um, e altera a senha do
-  usuário `admin` da raiz. Esse caminho não foi testado.
+* **Crie o `/data/.custom-installed.cfg` antes da migração**, com
+  qualquer conteúdo. Sem ele, a configuração inicial roda sobre um portal
+  que já existe. Pelo que está em `configure.cfg` e `cfg_portal.py`, ela
+  cria um site `portal` na raiz do Zope, se não houver um, e altera a
+  senha do usuário `admin` da raiz. Esse caminho não foi testado.
 * Não crie os marcadores `.upgrade-*` das versões que o portal nunca
   usou. Os upgrades dessas versões precisam rodar. Foi testado a partir da
   3.0-5, com todos os upgrades rodando em sequência.
@@ -43,7 +108,7 @@ rodam o `configure.sh`. Nesse caso:
 Portais criados com imagens antigas (por exemplo, a 3.0-5) podem ter
 produtos instalados cujos pacotes saíram das imagens seguintes, como o
 `Products.UserAndGroupSelectionWidget`. O registro da camada de navegador
-desses produtos continua no banco, e o upgrade falha com:
+desses produtos continua no banco, e a migração falha com:
 
 ```
 PicklingError: Can't pickle <class 'Products.UserAndGroupSelectionWidget.interfaces.ICustomFormLayer'>:
@@ -67,7 +132,7 @@ O script só remove registros de camadas cujo pacote não existe na imagem.
 Ele pode ser rodado em qualquer portal e mais de uma vez; quando não há
 nada a remover, informa `nenhuma camada de pacote ausente`.
 
-## Upgrade
+### 4. Migre
 
 ```
 docker-compose up -d zeoserver
@@ -80,5 +145,5 @@ A saída do `plonecfg` deve terminar com
 `Step sc.social.like.install has an invalid import handler` é inofensivo:
 é um registro antigo no `portal_setup`.
 
-Depois, confira a capa, a listagem de notícias, páginas com imagens e o
-painel de controle.
+Depois, repita os testes da etapa 1. O aviso de que "a configuração do
+site precisa ser atualizada" deve ter sumido do painel de controle.

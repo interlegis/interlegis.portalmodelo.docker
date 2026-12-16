@@ -5,13 +5,21 @@ uma atualização quebre alguma funcionalidade.
 
 ## Qual é o caso?
 
-| De | Para | Procedimento |
-|---|---|---|
-| 3.0-23 | 3.0-22 | [Só trocar a imagem](#entre-versões-com-o-mesmo-plone) |
-| 3.0-22 ou posterior (Plone 4.3.19) | 3.0-17 a 3.0-21 (Plone 4.3.6) | [Restaurar o backup](#opção-1-restaurar-o-backup-recomendada) ou [voltar sem backup](#opção-2-voltar-sem-backup) |
-| 3.0-22 ou posterior, num portal que veio de versão anterior à 3.0-17 | a versão original do portal | Só [restaurando o backup](#opção-1-restaurar-o-backup-recomendada). Sem backup, [volte para a 3.0-21](#portais-que-vieram-de-versões-anteriores-à-3017) |
+| De | Dados migrados? | Para | Procedimento |
+|---|---|---|---|
+| 3.0-23 | — | 3.0-22 | [Só trocar a imagem](#entre-versões-com-o-mesmo-plone) |
+| 3.0-22 ou posterior (Plone 4.3.19) | **não** (etapa 1 do [UPGRADE.md](UPGRADE.md)) | a versão original do portal, qualquer que seja | [Voltar sem backup](#opção-2-voltar-sem-backup) |
+| 3.0-22 ou posterior | sim | 3.0-17 a 3.0-21 (Plone 4.3.6) | [Restaurar o backup](#opção-1-restaurar-o-backup-recomendada) ou [voltar sem backup](#opção-2-voltar-sem-backup) |
+| 3.0-22 ou posterior | sim, num portal que veio de versão anterior à 3.0-17 | a versão original do portal | Só [restaurando o backup](#opção-1-restaurar-o-backup-recomendada). Sem backup, [volte para a 3.0-21](#portais-que-vieram-de-versões-anteriores-à-30-17) |
 
-Para preparar o upgrade, veja o [UPGRADE.md](UPGRADE.md).
+O jeito de manter o rollback simples é seguir o [UPGRADE.md](UPGRADE.md):
+trocar a imagem e **testar as funcionalidades antes de migrar os dados**.
+Enquanto os dados não forem migrados, dá para voltar a qualquer versão
+anterior sem backup.
+
+Os dados foram migrados se existir o arquivo `/data/.upgrade-3.0-22`, ou
+se o painel de controle **não** mostrar o aviso de que "a configuração do
+site precisa ser atualizada".
 
 ## Entre versões com o mesmo Plone
 
@@ -26,6 +34,12 @@ Na primeira execução do `configure.sh` da 3.0-22 ou posterior, o banco é
 migrado do Plone 4.3.6 para o 4.3.19, junto com os upgrade steps pendentes
 dos add-ons. O Plone não tem downgrade: o código antigo passa a ler um
 banco já migrado.
+
+Se os dados **não** foram migrados (o portal só rodou com a imagem nova),
+use a [opção 2](#opção-2-voltar-sem-backup), com a versão original do
+portal como destino. Nos testes, a única coisa que a imagem nova gravou e
+o código antigo não lê foram as miniaturas de imagem, que o script da
+opção 2 remove.
 
 ### Opção 1: restaurar o backup (recomendada)
 
@@ -62,15 +76,17 @@ das versões já aplicadas e o `/data/.custom-installed.cfg`. Sem eles, o
 
 ### Opção 2: voltar sem backup
 
-Foi testado de 3.0-23 para 3.0-21 e para 3.0-17, com um portal novo e com
-cópias de portais em produção. Não vale para voltar a versões anteriores à
-3.0-17: veja
-[a seção sobre esses portais](#portais-que-vieram-de-versões-anteriores-à-3017).
+Foi testado com um portal novo e com cópias de portais em produção:
+
+* **dados não migrados:** de 3.0-23 de volta para a 3.0-5;
+* **dados migrados:** de 3.0-23 para a 3.0-21 e para a 3.0-17. Com dados
+  migrados, não vale para voltar a versões anteriores à 3.0-17: veja
+  [a seção sobre esses portais](#portais-que-vieram-de-versões-anteriores-à-30-17).
 
 **O problema.** As miniaturas de imagem geradas pelo Plone 4.3.19 são
 gravadas com uma classe (`plone.scale.storage.ScalesDict`) que o código do
-Plone 4.3.6 não conhece. Em todos os testes, essa foi a única
-incompatibilidade no banco. Se só a imagem for trocada:
+Plone 4.3.6 não conhece. Nos casos cobertos por esta opção, essa foi a
+única incompatibilidade no banco. Se só a imagem for trocada:
 
 * as listagens de notícias e vídeos (`agregador/summary_view`) e as páginas
   de parlamentares com foto dão erro 500;
@@ -134,8 +150,9 @@ mais um cliente ZEO, que é o que os testes com docker-compose verificaram.
 
 #### Portais que vieram de versões anteriores à 3.0-17
 
-Num portal que estava numa imagem antiga (por exemplo, a 3.0-5), o
-upgrade para a 3.0-22 ou posterior também aplica upgrade steps de add-ons
+Vale só quando os dados já foram migrados. Num portal que estava numa
+imagem antiga (por exemplo, a 3.0-5), a migração para a 3.0-22 ou
+posterior também aplica upgrade steps de add-ons
 que mudam a forma de guardar a configuração. Um exemplo é o
 `sc.social.like`, que passa a usar o `portal_registry` e apaga a folha
 `sc_social_likes_properties` do `portal_properties`. O código antigo
@@ -162,14 +179,18 @@ Confira:
 * uma página com imagens;
 * que o log não tem mais `AttributeError: get`.
 
-Também saiba que:
+O conteúdo criado ou editado na imagem nova e depois do rollback é
+mantido. Versões, histórico e diff continuam funcionando.
+
+Se os dados **não** tinham sido migrados, o portal volta ao estado normal
+da versão anterior, sem aviso de upgrade no painel.
+
+Se os dados **tinham** sido migrados, saiba também que:
 
 * **O painel do Plone vai avisar que o site precisa de upgrade.** O banco
   está na versão 4321 e o código na 4310. Não rode o upgrade
   (`@@plone-upgrade`) nem upgrades de produtos pelo painel enquanto o
   portal estiver na versão antiga.
-* **O conteúdo criado ou editado durante o upgrade e depois do rollback é
-  mantido.** Versões, histórico e diff continuam funcionando.
 * **O marcador `/data/.upgrade-3.0-22` continua no volume.** Ao voltar
   depois para a 3.0-22 ou posterior, a migração não roda de novo, porque o
   banco já está migrado. Esse retorno não foi coberto pelos testes de
