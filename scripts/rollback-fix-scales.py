@@ -4,9 +4,9 @@
 # O Plone as recria sob demanda, na primeira vez que cada uma e exibida.
 #
 # Use apos um rollback da imagem 3.0-22 ou posterior (Plone 4.3.19) para a
-# 3.0-21 (Plone 4.3.6) sem restaurar backup. As miniaturas geradas pelo
-# Plone 4.3.19 usam a classe plone.scale.storage.ScalesDict, que o codigo da
-# 3.0-21 nao conhece. Sem esta limpeza, as listagens de noticias e videos
+# 3.0-21 ou anterior (Plone 4.3.6) sem restaurar backup. Veja ROLLBACK.md.
+# As miniaturas geradas pelo Plone 4.3.19 usam a classe
+# plone.scale.storage.ScalesDict, que o codigo do Plone 4.3.6 nao conhece. Sem esta limpeza, as listagens de noticias e videos
 # (agregador/summary_view) dao erro 500, o carrossel da capa
 # (collective.cover) some e as URLs @@images/... dao 404
 # ("AttributeError: get" no log).
